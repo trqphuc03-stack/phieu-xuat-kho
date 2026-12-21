@@ -2373,7 +2373,7 @@ elif page == "hang_phong_choi":
 
         # Đọc dữ liệu từ hàng 5 (index 4)
         products = []
-        for row in rows_raw[4:]:
+        for r_idx, row in enumerate(rows_raw[4:], start=5):
             if not row or not row[col_ten_hang]:
                 continue
             ten_hang = str(row[col_ten_hang]).strip()
@@ -2389,12 +2389,17 @@ elif page == "hang_phong_choi":
                 don_gia = 0
 
             branch_qty = {}
+            branch_qty = {}
+            branch_note = {}
             for tt, col in branches.items():
                 if col < len(row) and row[col]:
                     try:
                         qty = float(row[col])
                         if qty > 0:
                             branch_qty[tt] = qty
+                            cmt = ws_raw.cell(row=r_idx, column=col + 1).comment
+                            if cmt and cmt.text:
+                                branch_note[tt] = cmt.text
                     except:
                         pass
 
@@ -2405,6 +2410,7 @@ elif page == "hang_phong_choi":
                     "dvt": dvt,
                     "don_gia": don_gia,
                     "branch_qty": branch_qty,
+                    "branch_note": branch_note,
                 })
 
         if not products:
@@ -2492,6 +2498,7 @@ elif page == "hang_phong_choi":
 
                 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
                 from openpyxl.utils import get_column_letter
+                from openpyxl.comments import Comment
 
                 hdr_font   = Font(name="Arial", bold=True, color="FFFFFF", size=10)
                 hdr_fill   = PatternFill("solid", fgColor="2B547E")
@@ -2643,6 +2650,12 @@ elif page == "hang_phong_choi":
                             cell_qty.fill = rfill
                             cell_qty.alignment = center
                             cell_qty.border = bdr
+                            note = p.get("branch_note", {}).get(tt, "")
+                            if note:
+                                cmt = Comment(note, "Phòng Mua Hàng")
+                                cmt.width = 250
+                                cmt.height = 100
+                                cell_qty.comment = cmt
 
                             cell_amt = ws.cell(row_idx, col + 1)
                             # Thành tiền TT = số đặt TT × đơn giá (cột E)
