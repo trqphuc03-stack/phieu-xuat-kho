@@ -521,7 +521,7 @@ def parse_excel(file_bytes):
 
         # ── Đọc dữ liệu từ hàng 4 (index 3), bỏ hàng Tổng Cộng ─────────
         products = []
-        for row in rows[3:]:
+        for r_idx, row in enumerate(rows[3:], start=4):
             if not row or len(row) <= col_ten_hang:
                 continue
             ten_hang = row[col_ten_hang]
@@ -546,12 +546,17 @@ def parse_excel(file_bytes):
                 gia_cost = 0
 
             branch_qty = {}
+            branch_note = {}
             for branch, col in branches.items():
                 if col < len(row):
                     try:
                         qty = float(row[col] or 0)
                         if qty > 0:
                             branch_qty[branch] = qty
+                            # col là index từ 0, openpyxl cột tính từ 1 → col + 1
+                            cmt = ws.cell(row=r_idx, column=col + 1).comment
+                            if cmt and cmt.text:
+                                branch_note[branch] = " ".join(cmt.text.split())  # gộp xuống dòng/khoảng trắng thừa
                     except (ValueError, TypeError):
                         pass
 
@@ -563,6 +568,7 @@ def parse_excel(file_bytes):
                     "dvt":        dvt,
                     "gia_cost":   gia_cost,
                     "branch_qty": branch_qty,
+                    "branch_note": branch_note,
                 })
 
         all_data[sheet_name] = {
@@ -1648,11 +1654,14 @@ if page == "xuat_kho":
                 for sheet_name in selected_sheets:
                     data = all_data.get(sheet_name, {})
                     for branch in data.get("branches", []):
-                        items = [
-                            {**p, "qty": p["branch_qty"][branch]}
-                            for p in data["products"]
-                            if branch in p["branch_qty"]
-                        ]
+                        items = []
+                        for p in data["products"]:
+                            if branch in p["branch_qty"]:
+                                ten = p["ten_hang"]
+                                note = p.get("branch_note", {}).get(branch, "")
+                                if note:
+                                    ten = f"{ten} ({note})"
+                                items.append({**p, "qty": p["branch_qty"][branch], "ten_hang": ten})
                         if items:
                             tasks.append((sheet_name, branch, items))
 
